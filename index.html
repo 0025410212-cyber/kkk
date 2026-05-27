@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pronunciation Coach (US Accent)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+        h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        .target-box {
+            background-color: #eef2f3;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #34495e;
+            margin-bottom: 20px;
+            border-left: 5px solid #3498db;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .status {
+            margin-top: 15px;
+            font-style: italic;
+            color: #7f8c8d;
+        }
+        .result-section {
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            display: none;
+        }
+        .score {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .good { color: #2ecc71; }
+        .average { color: #f39c12; }
+        .bad { color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Luyện Phát Âm Giọng Mỹ 🇺🇸</h2>
+    
+    <p style="text-align: left; color: #7f8c8d; font-size: 0.9rem;">Câu cần đọc:</p>
+    <div class="target-box" id="targetText">Hello, how are you doing today?</div>
+    
+    <button id="btnListen" onclick="toggleListening()">Bắt đầu nói</button>
+    <div class="status" id="statusText">Nhấn nút và cấp quyền micro để nói.</div>
+    
+    <div class="result-section" id="resultSection">
+        <p style="color: #7f8c8d;">Máy nghe được:</p>
+        <p id="userText" style="font-weight: 500; color: #2c3e50;"></p>
+        
+        <p style="color: #7f8c8d; margin-bottom: 0;">Điểm số của bạn:</p>
+        <div class="score" id="scoreDisplay">0%</div>
+        <p id="feedbackText" style="font-weight: bold;"></p>
+    </div>
+</div>
+
+<script>
+    // Khởi tạo Speech Recognition (Hỗ trợ Chrome/Edge)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+        alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Hãy dùng Google Chrome!");
+    }
+
+    const recognition = new SpeechRecognition();
+    // Cấu hình nhận diện giọng Anh - Mỹ (en-US)
+    recognition.lang = 'en-US'; 
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    let isListening = false;
+    const btnListen = document.getElementById('btnListen');
+    const statusText = document.getElementById('statusText');
+    const resultSection = document.getElementById('resultSection');
+    const userText = document.getElementById('userText');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const feedbackText = document.getElementById('feedbackText');
+    const targetText = document.getElementById('targetText').innerText;
+
+    function toggleListening() {
+        if (!isListening) {
+            recognition.start();
+        } else {
+            recognition.stop();
+        }
+    }
+
+    // Khi bắt đầu thu âm
+    recognition.onstart = () => {
+        isListening = true;
+        btnListen.innerText = "Đang lắng nghe...";
+        btnListen.style.backgroundColor = "#e74c3c";
+        statusText.innerText = "Hãy nói câu phía trên bằng giọng Mỹ...";
+    };
+
+    // Khi dừng thu âm
+    recognition.onend = () => {
+        isListening = false;
+        btnListen.innerText = "Bắt đầu nói";
+        btnListen.style.backgroundColor = "#3498db";
+    };
+
+    // Xử lý kết quả trả về từ Google Engine
+    recognition.onresult = (event) => {
+        const speechToText = event.results[0][0].transcript;
+        const confidence = event.results[0][0].confidence; // Độ tự tin của Google khi nghe (0 đến 1)
+        
+        userText.innerText = `"${speechToText}"`;
+        
+        // Tính toán điểm số dựa trên từ vựng và độ chính xác âm thanh
+        const finalScore = calculateScore(targetText, speechToText, confidence);
+        
+        // Hiển thị kết quả
+        resultSection.style.display = "block";
+        scoreDisplay.innerText = finalScore + "%";
+        
+        // Đổi màu sắc và đánh giá dựa trên điểm số
+        scoreDisplay.className = "score"; // reset
+        if (finalScore >= 80) {
+            scoreDisplay.classList.add("good");
+            feedbackText.innerText = "Excellent! Giọng bạn rất chuẩn Mỹ.";
+            feedbackText.style.color = "#2ecc71";
+        } else if (finalScore >= 50) {
+            scoreDisplay.classList.add("average");
+            feedbackText.innerText = "Good! Cần chú ý phát âm rõ chữ hơn.";
+            feedbackText.style.color = "#f39c12";
+        } else {
+            scoreDisplay.classList.add("bad");
+            feedbackText.innerText = "Keep trying! Hãy nghe lại và thử lại nhé.";
+            feedbackText.style.color = "#e74c3c";
+        }
+    };
+
+    // Xử lý lỗi (Ví dụ không mở micro)
+    recognition.onerror = (event) => {
+        statusText.innerText = "Có lỗi xảy ra: " + event.error;
+    };
+
+    // Hàm thuật toán chấm điểm đơn giản
+    function calculateScore(target, user, confidence) {
+        // Chuẩn hóa chuỗi (bỏ dấu câu, viết thường)
+        const cleanText = text => text.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").trim().split(/\s+/);
+        
+        const targetWords = cleanText(target);
+        const userWords = cleanText(user);
+        
+        // Đếm số từ khớp nhau
+        let matchedWords = 0;
+        targetWords.forEach(word => {
+            if (userWords.includes(word)) {
+                matchedWords++;
+            }
+        });
+        
+        // Tỷ lệ từ khớp chính xác
+        const wordMatchRatio = matchedWords / targetWords.length;
+        
+        // Kết hợp tỷ lệ từ khớp và độ tự tin (phát âm chuẩn) của Google API
+        // Google Confidence đại diện cho việc bạn đọc từ đó rõ hay mờ âm.
+        let totalScore = (wordMatchRatio * 0.6) + (confidence * 0.4);
+        
+        // Ép về thang điểm 100%
+        let finalPercent = Math.round(totalScore * 100);
+        
+        // Giới hạn nếu vượt quá hoặc thấp quá
+        if (finalPercent > 100) finalPercent = 100;
+        if (userWords.length === 0) finalPercent = 0;
+        
+        return finalPercent;
+    }
+</script>
+
+</body>
+</html>
